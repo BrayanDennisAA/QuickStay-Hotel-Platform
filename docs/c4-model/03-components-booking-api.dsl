@@ -14,14 +14,19 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
                 catalogModule = component "Catalog Module" "Hotels and room types management/read model." "ASP.NET Core Module"
                 searchModule = component "Search Module" "Search orchestration using catalog + availability." "ASP.NET Core Module"
                 availabilityModule = component "Availability Module" "Inventory by date and temporary hold checks." "ASP.NET Core Module"
-                reservationsModule = component "Reservations Module" "Create/modify/cancel reservations." "ASP.NET Core Module"
-                paymentsModule = component "Payments Module" "Payment processing and payment state." "ASP.NET Core Module"
-                notificationsModule = component "Notifications Module" "Booking notifications (confirmation/change/reminder)." "ASP.NET Core Module"
-                integrationsModule = component "Integrations Module" "OTA synchronization adapters/webhooks." "ASP.NET Core Module"
+                reservationsModule = component "Reservations Module" "Create/confirm/cancel reservations. Aggregate raises domain events (ReservationCreated/Confirmed/Cancelled)." "ASP.NET Core Module"
+                paymentsModule = component "Payments Module" "Payment processing and payment state. Aggregate raises domain events (PaymentCompleted/Failed)." "ASP.NET Core Module"
+                messagingModule = component "Messaging / Outbox Module" "Shared kernel: intercepts SaveChanges to write domain events into the outbox table (same transaction), then dispatches them to the broker." "Shared Kernel"
+                notificationsModule = component "Notifications Module" "Consumes domain events from the broker and sends confirmation/change/reminder notifications." "ASP.NET Core Module"
+                integrationsModule = component "Integrations Module" "OTA synchronization adapters/webhooks. Consumes booking domain events from the broker." "ASP.NET Core Module"
             }
 
-            db = container "Database" "Transactional store." "PostgreSQL"{
+            db = container "Database" "Transactional store, including the outbox table." "PostgreSQL"{
                 tag "PostgreSQL"
+            }
+
+            messageBroker = container "Message Broker" "Topic exchange for domain events." "RabbitMQ" {
+                tag "RabbitMQ"
             }
 
             webApp -> bookingApi.searchModule "Searches hotels"
@@ -33,10 +38,14 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
             bookingApi.searchModule -> bookingApi.availabilityModule "Checks availability"
 
             bookingApi.reservationsModule -> bookingApi.availabilityModule "Places/releases holds"
-            bookingApi.reservationsModule -> bookingApi.paymentsModule "Triggers payment flow"
-            bookingApi.reservationsModule -> bookingApi.notificationsModule "Triggers notifications"
-            bookingApi.reservationsModule -> bookingApi.integrationsModule "Publishes reservation updates"
+            bookingApi.reservationsModule -> bookingApi.messagingModule "Raises domain events on SaveChanges (in-process)"
+            bookingApi.paymentsModule -> bookingApi.messagingModule "Raises domain events on SaveChanges (in-process)"
 
+            bookingApi.messagingModule -> db "Writes outbox rows (same transaction as the aggregate change)"
+            bookingApi.messagingModule -> messageBroker "Publishes pending outbox messages" "AMQP (topic exchange)"
+
+            messageBroker -> bookingApi.notificationsModule "Delivers booking.*/payment.* events" "AMQP"
+            messageBroker -> bookingApi.integrationsModule "Delivers booking.* events" "AMQP"
 
             bookingApi.catalogModule -> db "Reads/Writes catalog tables"
             bookingApi.availabilityModule -> db "Reads/Writes inventory tables"
@@ -69,8 +78,14 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
             element "PostgreSQL" {
                 shape Cylinder
             }
+            element "RabbitMQ" {
+                shape Pipe
+            }
             element "Component" {
                 shape Component
+            }
+            element "Shared Kernel" {
+                shape Hexagon
             }
 
         }

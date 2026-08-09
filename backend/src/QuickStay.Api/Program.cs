@@ -2,7 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using QuickStay.Api.Infrastructure.Persistence;
 using QuickStay.Api.Modules.Availability;
 using QuickStay.Api.Modules.Catalog;
+using QuickStay.Api.Modules.Notifications;
+using QuickStay.Api.Modules.Payments;
+using QuickStay.Api.Modules.Reservations;
 using QuickStay.Api.Modules.Search;
+using QuickStay.Api.Shared.Messaging;
 using QuickStay.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,11 +18,15 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddRabbitMqMessaging(builder.Configuration);
 
 builder.Services
     .AddCatalogModule()
     .AddAvailabilityModule()
-    .AddSearchModule();
+    .AddSearchModule()
+    .AddReservationsModule()
+    .AddPaymentsModule()
+    .AddNotificationsModule();
 
 
 var app = builder.Build();

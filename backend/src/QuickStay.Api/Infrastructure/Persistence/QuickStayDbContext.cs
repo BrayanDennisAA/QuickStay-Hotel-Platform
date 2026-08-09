@@ -4,6 +4,12 @@ using QuickStay.Api.Modules.Availability.Infrastructure.Persistence.Seed;
 using QuickStay.Api.Modules.Catalog.Domain.Entities;
 using QuickStay.Api.Modules.Catalog.Infrastructure.Persistence.Configurations;
 using QuickStay.Api.Modules.Catalog.Infrastructure.Persistence.Seed;
+using QuickStay.Api.Modules.Payments.Domain.Entities;
+using QuickStay.Api.Modules.Payments.Infrastructure.Persistence.Configurations;
+using QuickStay.Api.Modules.Reservations.Domain.Entities;
+using QuickStay.Api.Modules.Reservations.Infrastructure.Persistence.Configurations;
+using QuickStay.Api.Shared.Domain;
+using QuickStay.Api.Shared.Outbox;
 namespace QuickStay.Api.Infrastructure.Persistence;
 
 public class QuickStayDbContext : DbContext
@@ -15,6 +21,9 @@ public class QuickStayDbContext : DbContext
     public DbSet<Hotel> Hotels => Set<Hotel>();
     public DbSet<RoomType> RoomTypes => Set<RoomType>();
     public DbSet<Inventory> Inventories => Set<Inventory>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,6 +32,9 @@ public class QuickStayDbContext : DbContext
         modelBuilder.ApplyConfiguration(new HotelConfiguration());
         modelBuilder.ApplyConfiguration(new RoomTypeConfiguration());
         modelBuilder.ApplyConfiguration(new InvetoryConfiguration());
+        modelBuilder.ApplyConfiguration(new ReservationConfiguration());
+        modelBuilder.ApplyConfiguration(new PaymentConfiguration());
+        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
 
 
         modelBuilder.SeedHotels();
@@ -30,4 +42,36 @@ public class QuickStayDbContext : DbContext
         modelBuilder.SeedInventories();
     }
 
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        AddDomainEventsToOutbox();
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        AddDomainEventsToOutbox();
+        return base.SaveChanges();
+    }
+
+    private void AddDomainEventsToOutbox()
+    {
+        var aggregatesWithEvents = ChangeTracker
+            .Entries<IHasDomainEvents>()
+            .Select(entry => entry.Entity)
+            .Where(entity => entity.DomainEvents.Count > 0)
+            .ToList();
+
+        if (aggregatesWithEvents.Count == 0) return;
+
+        foreach (var aggregate in aggregatesWithEvents)
+        {
+            foreach (var domainEvent in aggregate.DomainEvents)
+            {
+                OutboxMessages.Add(OutboxMessage.FromDomainEvent(domainEvent));
+            }
+
+            aggregate.ClearDomainEvents();
+        }
+    }
 }

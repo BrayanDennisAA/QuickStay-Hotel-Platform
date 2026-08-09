@@ -1,10 +1,11 @@
 using QuickStay.Api.Modules.Payments.Domain.Enums;
+using QuickStay.Api.Modules.Payments.Domain.Events;
 using QuickStay.Api.Shared.Domain;
 using QuickStay.Api.Shared.Domain.ValueObjects;
 
 namespace QuickStay.Api.Modules.Payments.Domain.Entities
 {
-    public class Payment : EntityBase<Guid>
+    public class Payment : AggregateRoot<Guid>
     {
         public Guid ReservationId { get; private set; }
         public decimal Amount { get; private set; }
@@ -12,5 +13,44 @@ namespace QuickStay.Api.Modules.Payments.Domain.Entities
         public PaymentMethod Method { get; private set; } = PaymentMethod.CreditCard;
         public PaymentStatus Status { get; private set; } = PaymentStatus.Pending;
         public string? ProviderReference { get; private set; }
+
+        private Payment() { }
+
+        public static Payment Create(Guid reservationId, decimal amount, Currency currency, PaymentMethod method)
+        {
+            if (amount <= 0)
+                throw new InvalidOperationException("amount must be greater than zero.");
+
+            return new Payment
+            {
+                Id = Guid.NewGuid(),
+                ReservationId = reservationId,
+                Amount = amount,
+                Currency = currency,
+                Method = method,
+                Status = PaymentStatus.Pending
+            };
+        }
+
+        public void Complete(string providerReference)
+        {
+            if (Status != PaymentStatus.Pending)
+                throw new InvalidOperationException($"Cannot complete a payment in status {Status}.");
+
+            Status = PaymentStatus.Completed;
+            ProviderReference = providerReference;
+
+            AddDomainEvent(new PaymentCompleted(Id, ReservationId, Amount, Currency.Code, providerReference));
+        }
+
+        public void Fail(string reason)
+        {
+            if (Status != PaymentStatus.Pending)
+                throw new InvalidOperationException($"Cannot fail a payment in status {Status}.");
+
+            Status = PaymentStatus.Failed;
+
+            AddDomainEvent(new PaymentFailed(Id, ReservationId, Amount, Currency.Code, reason));
+        }
     }
 }
