@@ -10,9 +10,12 @@ workspace "QuickStay - C4 L2 Containers" {
         otaPlatform = softwareSystem "OTA / Travel Agency Platform" "External booking channels."
         notificationProvider = softwareSystem "Notification Provider" "External email/SMS/push provider."
 
-        quickstay = softwareSystem "QuickStay Platform" "Hotel booking platform: two independently deployable .NET services + Next.js front." {
-            webApp = container "Web App" "Customer and simple staff web UI." "Next.js (TS)"{
+        quickstay = softwareSystem "QuickStay Platform" "Hotel booking platform: API Gateway + two independently deployable .NET services + Next.js front." {
+            webApp = container "Web App" "Customer and simple staff web UI. Talks ONLY to the gateway - no service address is ever hardcoded in the frontend." "Next.js (TS)"{
                 tag "Web App"
+            }
+            apiGateway = container "API Gateway" "Single public entrypoint. Config-driven routing (YARP)." ".NET (YARP)"{
+                tag "Gateway"
             }
             bookingApi = container "Booking API" "Hotels, availability, search, reservations. Raises domain events and writes them to a transactional outbox." ".NET Web API"{
                 tag "Booking API"
@@ -34,8 +37,10 @@ workspace "QuickStay - C4 L2 Containers" {
         traveler -> quickstay.webApp "Uses"
         hotelStaff -> quickstay.webApp "Uses (staff mode basic)"
 
-        quickstay.webApp -> quickstay.bookingApi "Calls API" "HTTPS/JSON"
-        quickstay.webApp -> quickstay.paymentsApi "Calls API directly (create/complete/fail/refund payment)" "HTTPS/JSON"
+        quickstay.webApp -> quickstay.apiGateway "Calls API" "HTTPS/JSON"
+
+        quickstay.apiGateway -> quickstay.bookingApi "Proxies /api/search, /api/availability, /api/reservations, everything else (catch-all)" "HTTP/JSON"
+        quickstay.apiGateway -> quickstay.paymentsApi "Proxies /api/payments/**" "HTTP/JSON"
 
         quickstay.bookingApi -> quickstay.db "Reads/Writes"
         quickstay.paymentsApi -> quickstay.paymentsDb "Reads/Writes"
@@ -77,6 +82,11 @@ workspace "QuickStay - C4 L2 Containers" {
             }
             element "Booking API" {
                 shape Shell
+            }
+            element "Gateway" {
+                shape Shell
+                colour #d85a30
+                stroke #d85a30
             }
             element "Person" {
                 fontSize 22

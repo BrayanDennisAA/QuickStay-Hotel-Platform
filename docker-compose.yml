@@ -85,6 +85,22 @@ services:
     ports:
       - "8081:8080"
 
+  quickstay-gateway:
+    build:
+      context: .
+      dockerfile: backend/src/QuickStay.Gateway/Dockerfile
+    container_name: quickstay-gateway
+    depends_on:
+      - quickstay-api
+      - quickstay-payments-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ReverseProxy__Clusters__booking-api__Destinations__destination1__Address: "http://quickstay-api:8080"
+      ReverseProxy__Clusters__payments-api__Destinations__destination1__Address: "http://quickstay-payments-api:8080"
+      Cors__AllowedOrigins__0: "http://localhost:3000"
+    ports:
+      - "8082:8080"
+
 volumes:
   quickstay_pgdata:
   quickstay_payments_pgdata:
