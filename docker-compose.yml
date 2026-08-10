@@ -61,8 +61,6 @@ services:
       RabbitMq__UserName: guest
       RabbitMq__Password: guest
       RabbitMq__Exchange: quickstay.domain-events
-    ports:
-      - "8080:8080"
 
   quickstay-payments-api:
     build:
@@ -82,8 +80,6 @@ services:
       RabbitMq__UserName: guest
       RabbitMq__Password: guest
       RabbitMq__Exchange: quickstay.domain-events
-    ports:
-      - "8081:8080"
 
   quickstay-gateway:
     build:
