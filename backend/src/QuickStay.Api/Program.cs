@@ -3,7 +3,6 @@ using QuickStay.Api.Infrastructure.Persistence;
 using QuickStay.Api.Modules.Availability;
 using QuickStay.Api.Modules.Catalog;
 using QuickStay.Api.Modules.Notifications;
-using QuickStay.Api.Modules.Payments;
 using QuickStay.Api.Modules.Reservations;
 using QuickStay.Api.Modules.Search;
 using QuickStay.Api.Shared.Messaging;
@@ -25,7 +24,6 @@ builder.Services
     .AddAvailabilityModule()
     .AddSearchModule()
     .AddReservationsModule()
-    .AddPaymentsModule()
     .AddNotificationsModule();
 
 

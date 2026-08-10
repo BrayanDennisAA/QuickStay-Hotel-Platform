@@ -1,9 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/QuickStay.Api/QuickStay.Api.csproj" />
-    <Project Path="src/QuickStay.Application/QuickStay.Application.csproj" />
-    <Project Path="src/QuickStay.Domain/QuickStay.Domain.csproj" />
-    <Project Path="src/QuickStay.Infrastructure/QuickStay.Infrastructure.csproj" />
+    <Project Path="src/QuickStay.Payments.Api/QuickStay.Payments.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/QuickStay.Api.Tests/QuickStay.Api.Tests.csproj" />

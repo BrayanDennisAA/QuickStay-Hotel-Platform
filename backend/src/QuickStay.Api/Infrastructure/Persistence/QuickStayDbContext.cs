@@ -4,8 +4,6 @@ using QuickStay.Api.Modules.Availability.Infrastructure.Persistence.Seed;
 using QuickStay.Api.Modules.Catalog.Domain.Entities;
 using QuickStay.Api.Modules.Catalog.Infrastructure.Persistence.Configurations;
 using QuickStay.Api.Modules.Catalog.Infrastructure.Persistence.Seed;
-using QuickStay.Api.Modules.Payments.Domain.Entities;
-using QuickStay.Api.Modules.Payments.Infrastructure.Persistence.Configurations;
 using QuickStay.Api.Modules.Reservations.Domain.Entities;
 using QuickStay.Api.Modules.Reservations.Infrastructure.Persistence.Configurations;
 using QuickStay.Api.Shared.Domain;
@@ -24,7 +22,6 @@ public class QuickStayDbContext : DbContext
     public DbSet<RoomType> RoomTypes => Set<RoomType>();
     public DbSet<Inventory> Inventories => Set<Inventory>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
-    public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     // Saga choreography plumbing (shared kernel, like the Outbox above):
@@ -42,7 +39,6 @@ public class QuickStayDbContext : DbContext
         modelBuilder.ApplyConfiguration(new RoomTypeConfiguration());
         modelBuilder.ApplyConfiguration(new InvetoryConfiguration());
         modelBuilder.ApplyConfiguration(new ReservationConfiguration());
-        modelBuilder.ApplyConfiguration(new PaymentConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new BookingSagaStateConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
