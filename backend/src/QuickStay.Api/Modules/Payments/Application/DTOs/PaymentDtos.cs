@@ -14,6 +14,8 @@ public sealed record CompletePaymentRequest(string ProviderReference);
 
 public sealed record FailPaymentRequest(string Reason);
 
+public sealed record RefundPaymentRequest(string Reason);
+
 public sealed record PaymentDto(
     Guid Id,
     Guid ReservationId,

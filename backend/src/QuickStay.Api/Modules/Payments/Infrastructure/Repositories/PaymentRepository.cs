@@ -17,6 +17,12 @@ public class PaymentRepository : IPaymentRepository
     public async Task<Payment?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         await _db.Payments.FirstOrDefaultAsync(p => p.Id == id, ct);
 
+    public async Task<Payment?> GetByReservationIdAsync(Guid reservationId, CancellationToken ct = default) =>
+        await _db.Payments
+            .Where(p => p.ReservationId == reservationId)
+            .OrderByDescending(p => p.Id)
+            .FirstOrDefaultAsync(ct);
+
     public async Task AddAsync(Payment payment, CancellationToken ct = default) =>
         await _db.Payments.AddAsync(payment, ct);
 

@@ -52,5 +52,21 @@ namespace QuickStay.Api.Modules.Payments.Domain.Entities
 
             AddDomainEvent(new PaymentFailed(Id, ReservationId, Amount, Currency.Code, reason));
         }
+
+        /// <summary>
+        /// Compensating action for the booking saga: only a completed payment
+        /// can be refunded, and only once. Triggered when a reservation gets
+        /// cancelled after its payment already went through (see
+        /// PaymentsSagaConsumerService, which reacts to booking.reservation.cancelled).
+        /// </summary>
+        public void Refund(string reason)
+        {
+            if (Status != PaymentStatus.Completed)
+                throw new InvalidOperationException($"Cannot refund a payment in status {Status}.");
+
+            Status = PaymentStatus.Refunded;
+
+            AddDomainEvent(new PaymentRefunded(Id, ReservationId, Amount, Currency.Code, reason));
+        }
     }
 }

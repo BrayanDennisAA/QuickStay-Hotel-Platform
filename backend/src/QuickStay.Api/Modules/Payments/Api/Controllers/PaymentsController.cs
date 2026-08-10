@@ -64,4 +64,27 @@ public class PaymentsController : ControllerBase
             return Conflict(ex.Message);
         }
     }
+
+    /// <summary>
+    /// Manual trigger for the compensating refund. Normally this fires on
+    /// its own via PaymentsSagaConsumerService reacting to
+    /// booking.reservation.cancelled - this endpoint exists for
+    /// demoing/testing the compensation without going through the whole
+    /// event round trip.
+    /// </summary>
+    [HttpPost("by-reservation/{reservationId:guid}/refund")]
+    public async Task<IActionResult> Refund(Guid reservationId, [FromBody] RefundPaymentRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _paymentService.RefundByReservationIdAsync(reservationId, request.Reason, ct);
+            return result is null
+                ? NotFound("No completed payment found for this reservation.")
+                : Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
 }

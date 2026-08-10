@@ -1,6 +1,7 @@
 using QuickStay.Api.Modules.Payments.Application.DTOs;
 using QuickStay.Api.Modules.Payments.Application.Interfaces;
 using QuickStay.Api.Modules.Payments.Domain.Entities;
+using QuickStay.Api.Modules.Payments.Domain.Enums;
 using QuickStay.Api.Modules.Payments.Domain.Interfaces;
 using QuickStay.Api.Shared.Domain.ValueObjects;
 
@@ -50,6 +51,22 @@ public class PaymentService : IPaymentService
 
         payment.Fail(reason);
         await _payments.SaveChangesAsync(ct);
+
+        return Map(payment);
+    }
+
+    public async Task<PaymentDto?> RefundByReservationIdAsync(Guid reservationId, string reason, CancellationToken ct = default)
+    {
+        var payment = await _payments.GetByReservationIdAsync(reservationId, ct);
+
+        // Nothing to compensate: either no payment was ever made for this
+        // reservation, or it never completed (e.g. it already failed, or
+        // it's still pending) - in both cases there's no money to give back.
+        if (payment is null || payment.Status != PaymentStatus.Completed)
+            return null;
+
+        payment.Refund(reason);
+        await _payments.SaveChangesAsync(ct); // <- PaymentRefunded lands in the outbox here
 
         return Map(payment);
     }

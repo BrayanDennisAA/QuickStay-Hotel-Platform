@@ -14,14 +14,15 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
                 catalogModule = component "Catalog Module" "Hotels and room types management/read model." "ASP.NET Core Module"
                 searchModule = component "Search Module" "Search orchestration using catalog + availability." "ASP.NET Core Module"
                 availabilityModule = component "Availability Module" "Inventory by date and temporary hold checks." "ASP.NET Core Module"
-                reservationsModule = component "Reservations Module" "Create/confirm/cancel reservations. Aggregate raises domain events (ReservationCreated/Confirmed/Cancelled)." "ASP.NET Core Module"
-                paymentsModule = component "Payments Module" "Payment processing and payment state. Aggregate raises domain events (PaymentCompleted/Failed)." "ASP.NET Core Module"
+                reservationsModule = component "Reservations Module" "Create/confirm/cancel reservations. Aggregate raises domain events. Also runs the Reservations saga consumer, compensates (cancels) on PaymentFailed." "ASP.NET Core Module"
+                paymentsModule = component "Payments Module" "Payment processing and payment state. Aggregate raises events. Also runs the Payments saga consumer: compensates (refunds) a completed payment when its reservation is cancelled." "ASP.NET Core Module"
+                sagaModule = component "Booking Saga (choreography)" "No central orchestrator. saga_states is a queryable tracker updated by both sides for observability; inbox_messages guards each consumer against RabbitMQ's at-least-once redelivery." "Shared Kernel"
                 messagingModule = component "Messaging / Outbox Module" "Shared kernel: intercepts SaveChanges to write domain events into the outbox table (same transaction), then dispatches them to the broker." "Shared Kernel"
                 notificationsModule = component "Notifications Module" "Consumes domain events from the broker and sends confirmation/change/reminder notifications." "ASP.NET Core Module"
                 integrationsModule = component "Integrations Module" "OTA synchronization adapters/webhooks. Consumes booking domain events from the broker." "ASP.NET Core Module"
             }
 
-            db = container "Database" "Transactional store, including the outbox table." "PostgreSQL"{
+            db = container "Database" "Transactional store, including the outbox, saga_states, and inbox_messages tables." "PostgreSQL"{
                 tag "PostgreSQL"
             }
 
@@ -37,7 +38,7 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
             bookingApi.searchModule -> bookingApi.catalogModule "Reads hotels/room types"
             bookingApi.searchModule -> bookingApi.availabilityModule "Checks availability"
 
-            bookingApi.reservationsModule -> bookingApi.availabilityModule "Places/releases holds"
+            bookingApi.reservationsModule -> bookingApi.availabilityModule "Places/releases holds (not yet implemented - future saga step)"
             bookingApi.reservationsModule -> bookingApi.messagingModule "Raises domain events on SaveChanges (in-process)"
             bookingApi.paymentsModule -> bookingApi.messagingModule "Raises domain events on SaveChanges (in-process)"
 
@@ -46,6 +47,13 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
 
             messageBroker -> bookingApi.notificationsModule "Delivers booking.*/payment.* events" "AMQP"
             messageBroker -> bookingApi.integrationsModule "Delivers booking.* events" "AMQP"
+
+            messageBroker -> bookingApi.reservationsModule "Delivers payment.payment.completed/failed (saga consumer)" "AMQP"
+            messageBroker -> bookingApi.paymentsModule "Delivers booking.reservation.cancelled (saga consumer)" "AMQP"
+
+            bookingApi.reservationsModule -> bookingApi.sagaModule "Starts saga on create, updates on confirm/cancel; checks inbox before acting"
+            bookingApi.paymentsModule -> bookingApi.sagaModule "Updates saga on refund; checks inbox before acting"
+            bookingApi.sagaModule -> db "Reads/Writes saga_states and inbox_messages tables"
 
             bookingApi.catalogModule -> db "Reads/Writes catalog tables"
             bookingApi.availabilityModule -> db "Reads/Writes inventory tables"
@@ -83,6 +91,7 @@ workspace "QuickStay - C4 L3 Components (.NET Monolith API)" {
             }
             element "Component" {
                 shape Component
+                fontSize 21
             }
             element "Shared Kernel" {
                 shape Hexagon
