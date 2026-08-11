@@ -14,14 +14,15 @@ workspace "QuickStay - C4 L3 Components (Booking API)" {
                 catalogModule = component "Catalog Module" "Hotels and room types management/read model." "ASP.NET Core Module"
                 searchModule = component "Search Module" "Search orchestration using catalog + availability." "ASP.NET Core Module"
                 availabilityModule = component "Availability Module" "Inventory by date and temporary hold checks." "ASP.NET Core Module"
-                reservationsModule = component "Reservations Module" "Create/confirm/cancel reservations. Aggregate raises domain events. Also runs the Reservations saga consumer, reacting to remote payment.* events." "ASP.NET Core Module"
+                reservationsModule = component "Reservations Module (write side)" "CQRS commands: Create/Confirm/Cancel, dispatched via IDispatcher. Aggregate raises domain events. Also runs the Reservations saga consumer, reacting to remote payment.* events." "ASP.NET Core Module"
+                reservationsReadModule = component "Reservations Read Model (CQRS query side)" "reservation_read_models. Kept eventually consistent by its own consumer reacting to booking.reservation.* events - never reads the write-side reservations table." "ASP.NET Core Module"
                 sagaModule = component "Booking Saga (choreography)" "saga_states is a queryable tracker for observability, updated only from THIS service's, inbox_messages guards against RabbitMQ's at-least-once redelivery." "Shared Kernel"
                 messagingModule = component "Messaging / Outbox Module" "Shared kernel: intercepts SaveChanges to write domain events into the outbox table (same transaction), then dispatches them to the broker." "Shared Kernel"
                 notificationsModule = component "Notifications Module" "Consumes domain events from the broker and sends confirmation/change/reminder notifications." "ASP.NET Core Module"
                 integrationsModule = component "Integrations Module" "OTA synchronization adapters/webhooks. Consumes booking domain events from the broker." "ASP.NET Core Module"
             }
 
-            db = container "Database" "Transactional store, including the outbox, saga_states, and inbox_messages tables." "PostgreSQL"{
+            db = container "Database" "Transactional store, including the outbox, saga_states, inbox_messages, and reservation_read_models tables." "PostgreSQL"{
                 tag "PostgreSQL"
             }
 
@@ -31,7 +32,8 @@ workspace "QuickStay - C4 L3 Components (Booking API)" {
 
             webApp -> bookingApi.searchModule "Searches hotels"
             webApp -> bookingApi.availabilityModule "Checks availability"
-            webApp -> bookingApi.reservationsModule "Creates/manages reservations"
+            webApp -> bookingApi.reservationsModule "Creates/confirms/cancels reservations (commands)"
+            webApp -> bookingApi.reservationsReadModule "Views a reservation / lists a user's reservations (queries)"
 
             bookingApi.searchModule -> bookingApi.catalogModule "Reads hotels/room types"
             bookingApi.searchModule -> bookingApi.availabilityModule "Checks availability"
@@ -45,13 +47,15 @@ workspace "QuickStay - C4 L3 Components (Booking API)" {
             messageBroker -> bookingApi.notificationsModule "Delivers booking.*/payment.* events" "AMQP"
             messageBroker -> bookingApi.integrationsModule "Delivers booking.* events" "AMQP"
             messageBroker -> bookingApi.reservationsModule "Delivers payment.payment.completed/failed/refunded (saga consumer)" "AMQP"
+            messageBroker -> bookingApi.reservationsReadModule "Delivers booking.reservation.created/confirmed/cancelled (read-model projector)" "AMQP"
 
             bookingApi.reservationsModule -> bookingApi.sagaModule "Starts saga on create; updates on confirm/cancel/refund; checks inbox before acting"
             bookingApi.sagaModule -> db "Reads/Writes saga_states and inbox_messages tables"
 
             bookingApi.catalogModule -> db "Reads/Writes catalog tables"
             bookingApi.availabilityModule -> db "Reads/Writes inventory tables"
-            bookingApi.reservationsModule -> db "Reads/Writes reservation tables"
+            bookingApi.reservationsModule -> db "Reads/Writes reservations table (write model)"
+            bookingApi.reservationsReadModule -> db "Reads/Writes reservation_read_models table (read model) + inbox_messages"
             bookingApi.notificationsModule -> db "Reads/Writes notification logs/templates"
             bookingApi.integrationsModule -> db "Reads/Writes sync state tables"
 

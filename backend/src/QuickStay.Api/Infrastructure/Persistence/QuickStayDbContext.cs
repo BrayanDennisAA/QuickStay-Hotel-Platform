@@ -6,6 +6,7 @@ using QuickStay.Api.Modules.Catalog.Infrastructure.Persistence.Configurations;
 using QuickStay.Api.Modules.Catalog.Infrastructure.Persistence.Seed;
 using QuickStay.Api.Modules.Reservations.Domain.Entities;
 using QuickStay.Api.Modules.Reservations.Infrastructure.Persistence.Configurations;
+using QuickStay.Api.Modules.Reservations.Infrastructure.ReadModels;
 using QuickStay.Api.Shared.Domain;
 using QuickStay.Api.Shared.Inbox;
 using QuickStay.Api.Shared.Outbox;
@@ -31,6 +32,11 @@ public class QuickStayDbContext : DbContext
     public DbSet<BookingSagaState> SagaStates => Set<BookingSagaState>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
+    // CQRS read side: the query-optimized, denormalized projection of
+    // Reservations, kept in sync only by ReservationReadModelProjectionConsumer
+    // reacting to events. Never written to by command handlers.
+    public DbSet<ReservationReadModel> ReservationReadModels => Set<ReservationReadModel>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -42,6 +48,7 @@ public class QuickStayDbContext : DbContext
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new BookingSagaStateConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new ReservationReadModelConfiguration());
 
         modelBuilder.SeedHotels();
         modelBuilder.SeedRoomType();
